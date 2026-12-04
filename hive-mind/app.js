@@ -33,17 +33,28 @@ const ICOL = { source: '#8ea0ff', doc: '#c3cbff', entity: '#4fc1c6', serving: '#
   group: '#dfe6ff', nest: '#dfe6ff', agent: '#a98bff', claude: '#fff4e0', gateway: '#c7d2ff', authz: '#dfe6ff', ctx: '#f7e463', mcp: '#8ea0ff' };
 const iconKey = n => n.kind === 'tower' ? n.role : n.kind;
 const iconSvg = (k, col, size) => `<svg viewBox="0 0 16 16" width="${size || 14}" height="${size || 14}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color:${col || ICOL[k]}" aria-hidden="true">${ICON[k]}</svg>`;
-function kkey(n) {
-  if (n.standing === 'standard') return n.verified ? 'cert' : 'unv';
-  if (n.standing === 'candidate') return n.screen === 'passed' ? 'scr' : 'cand';
-  return n.standing === 'blocked' ? 'blk' : 'dep';
-}
+// The shared knowledge ladder: five rungs (r0 blocked to r4 standard, verified) and a history shelf with no rung.
+function kkey(n) { return n.rung == null ? 'hist' : 'r' + n.rung; }
 // [text, panel tag class, colour on the navy scene]
-function standTag(n) {
-  if (n.standing === 'standard') return n.verified ? ['Certified', 'gd', '#f7e463'] : ['Certified, unverified', 'li', '#c9b8ff'];
-  if (n.standing === 'candidate') return n.screen === 'passed' ? ['Screened', 'ok', '#fff1a8'] : ['Candidate', 'mu', '#dfe6ff'];
-  if (n.standing === 'blocked') return ['Blocked', 'no', '#ff8a73'];
-  return ['Deprecated', 'mu', '#a3adcf'];
+const KTAG = { r4: ['Standard, verified', 'gd', '#f7e463'], r3: ['Standard, unverified', 'li', '#c9b8ff'], r2: ['Screened', 'ok', '#fff1a8'],
+  r1: ['Proposed', 'mu', '#dfe6ff'], r0: ['Blocked', 'no', '#ff8a73'] };
+function standTag(n) { return KTAG[kkey(n)] || ['History: ' + n.standing, 'mu', '#a3adcf']; }
+const KKIND = { fact: 'Fact', answer: 'Answer', procedure: 'Procedure', skill: 'Skill', workflow: 'Workflow' };
+const dayOf = t => t < HM.DAY_START ? 'before today' : HM.clock(t);
+function sourcesText(n) {
+  const nm = d => g.byId[d].label;
+  let s = 'Rests on ' + n.basis.map(nm).join(' and ');
+  if (n.corroborating.length) s += '; corroborated by ' + n.corroborating.map(d => nm(d) + (n.tomb[d] != null ? ' (link tombstoned ' + HM.clock(n.tomb[d]) + ')' : '')).join(' and ');
+  return s;
+}
+function waitingText(n) {
+  const w = n.waiting; if (!w || n.standing !== 'screened') return '';
+  const parts = [w.space ? w.space + ' more ' + HM.SPACE[n.space] + ' approver' + (w.space > 1 ? 's' : '') : null, w.confirm ? 'the named team\'s owner' : null, w.cyber ? 'Cyber' : null].filter(Boolean);
+  return parts.length ? 'Waiting on ' + parts.join(' and ') : '';
+}
+function doubtText(n) {
+  if (!n.doubts || !n.doubts.length) return '';
+  return 'Unverified since ' + dayOf(n.unverifiedSince) + ': ' + n.doubts.map(d => d.detail).join('; ');
 }
 const FRESH = { LIVE: ['#4fc1c6', 'live'], UNAVAILABLE: ['#e8452c', 'down'], 'AWAITING TRANSFER': ['#8d98c8', 'nightly batch'] };
 const clauseText = c => c.any.includes(HM.ALL) ? 'everyone' : c.any.map(HM.groupLabel).join(' or ');
@@ -112,16 +123,19 @@ function renderAccess() {
   let verdict, cls;
   if (k && !k.exists) { verdict = `${n.label} hasn't been proposed yet at ${when}`; cls = ''; }
   else if (k && k.standing === 'blocked') { verdict = `Nobody reads ${n.label}: the screen blocked it`; cls = 'no'; }
+  else if (k && HM.CLASSES.indexOf(k.cls) > HM.CLASSES.indexOf(HM.viewerCeiling(g, A.who))) {
+    verdict = `${who} can't see ${n.label}: it is ${k.cls.toUpperCase()}, above their ${HM.viewerCeiling(g, A.who).toUpperCase()} clearance`; cls = 'no'; }
   else { verdict = `${who} ${r.ok ? 'can' : "can't"} read ${n.label} ${A.where === 'context' ? 'in the map' : 'at the source'} at ${when}`; cls = r.ok ? 'ok' : 'no'; }
   const h = `<p class="verdict ${cls}">${esc(verdict)}</p><ul class="clauses">` + r.clauses.map(c => {
     const path = c.ok ? (c.via === HM.ALL ? 'Open to everyone' : HM.pathText(g, A.who, c.path) + ' ✓') : who + ' is in none of these ✕';
     return `<li class="${c.ok ? '' : 'no'}"><b>${esc(c.rel)}</b>Needs ${esc(clauseText(c))}<br><span class="path">${esc(path)}</span></li>`;
   }).join('') + '</ul>';
   const notes = [];
-  if (n.kind === 'knowledge') notes.push(`<b>Knowledge takes every rule of every page it rests on:</b> ${esc(n.supports.map(d => g.byId[d].label).join(' and '))}.`);
+  if (k && k.exists) notes.push(`<b>Knowledge takes every rule of every live page it rests on</b> (${esc(k.live.map(d => g.byId[d].label).join(' and '))}). A tombstoned link no longer counts. <b>It also has a class:</b> ` +
+    (k.cls === 'general' ? 'general, so the read rules alone decide.' : `${esc(k.cls.toUpperCase())}, so only people cleared to ${esc(k.cls.toUpperCase())} or higher see it.`));
   const other = HM.check(g, A.who, A.what, S.t, A.where === 'context' ? 'source' : 'context');
   if (other.ok !== r.ok) {
-    const docsOf = n.kind === 'knowledge' ? n.supports : [n.id];
+    const docsOf = n.kind === 'knowledge' ? (k && k.exists ? k.live : []) : [n.id];
     const kev = g.kevents.find(e => e.kind === 'acl' && docsOf.includes(e.doc) && e.t <= S.t);
     if (kev) notes.push(`<b>The map and the source disagree right now.</b> Sharing changed at the source at ${HM.clock(kev.t)}, and the map catches up at ${HM.clock(kev.syncAt)}. Claude reads pages through the source, so the source wins.`);
   }
@@ -130,28 +144,30 @@ function renderAccess() {
   $('accOut').innerHTML = h + notes.map(x => `<p class="note">${x}</p>`).join('');
 }
 
-const LADDER = [['cert', 'Certified', 'the space owner signed it off'], ['unv', 'Certified, unverified', 'a page under it changed'],
-  ['dep', 'Deprecated', 'kept for history, never served'], ['scr', 'Screened', 'passed the screen, waiting on the owner'],
-  ['cand', 'Candidate', 'proposed, not screened yet'], ['blk', 'Blocked', 'stopped by the screen, never stored']];
-const KSW = { cert: '#f7e463', unv: '#c9b8ff', dep: '#a3adcf', scr: '#fff1a8', cand: '#dfe6ff', blk: '#ff8a73' };
+const LADDER = [['r4', 'Standard, verified', 'approved by people, no open doubt, re-verify date ahead'], ['r3', 'Standard, unverified', 'a doubt is open or its re-verify date passed'],
+  ['r2', 'Screened', 'passed the screen, waiting on approvers'], ['r1', 'Proposed', 'not screened yet'], ['r0', 'Blocked', 'stopped by the screen, never stored'],
+  ['hist', 'History', 'superseded, deprecated, rejected or lapsed: no rung, never served']];
+const KSW = { r4: '#f7e463', r3: '#c9b8ff', r2: '#fff1a8', r1: '#dfe6ff', r0: '#ff8a73', hist: '#a3adcf' };
 function kSwatch(key) {
   const c = KSW[key], d = 'M8 1.5 12.5 8 8 14.5 3.5 8Z';
-  const body = key === 'cert' ? `<path d="${d}" fill="${c}" stroke="${c}"/>`
-    : key === 'scr' ? `<path d="${d}" fill="${c}" fill-opacity=".45" stroke="${c}"/>`
-      : key === 'dep' ? `<path d="${d}" fill="${c}" fill-opacity=".6"/>`
-        : key === 'blk' ? `<path d="${d}" fill="${c}" fill-opacity=".45"/><path d="M5 5l6 6M11 5l-6 6" stroke="${c}" stroke-width="1.6" stroke-linecap="round"/>`
-          : `<path d="${d}" fill="none" stroke="${c}"${key === 'unv' ? ' stroke-dasharray="2 1.5"' : ''}/>`;
+  const body = key === 'r4' ? `<path d="${d}" fill="${c}" stroke="${c}"/>`
+    : key === 'r2' ? `<path d="${d}" fill="${c}" fill-opacity=".45" stroke="${c}"/>`
+      : key === 'hist' ? `<path d="${d}" fill="${c}" fill-opacity=".6"/>`
+        : key === 'r0' ? `<path d="${d}" fill="${c}" fill-opacity=".45"/><path d="M5 5l6 6M11 5l-6 6" stroke="${c}" stroke-width="1.6" stroke-linecap="round"/>`
+          : `<path d="${d}" fill="none" stroke="${c}"${key === 'r3' ? ' stroke-dasharray="2 1.5"' : ''}/>`;
   return `<svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true" style="background:#0b1433;border-radius:4px">${body}</svg>`;
 }
 function renderKnowledge() {
   const ks = vm.nodes.filter(n => n.kind === 'knowledge').sort((a, b) => b.y - a.y || (a.label < b.label ? -1 : 1));
   const cnt = {}; for (const n of ks) cnt[kkey(n)] = (cnt[kkey(n)] || 0) + 1;
-  $('ladder').innerHTML = '<div class="ladder">' + LADDER.map(([k, lab, d]) => `${kSwatch(k)}<span><b>${esc(lab)}</b><span style="color:var(--muted)">, ${esc(d)}</span></span><b>${cnt[k] || 0}</b>`).join('') + '</div>';
+  $('ladder').innerHTML = '<div class="ladder">' + LADDER.map(([k, lab, d]) => `${kSwatch(k)}<span><b>${esc(lab)}</b><span style="color:var(--muted)">, ${esc(d)}</span></span><b>${cnt[k] || 0}</b>`).join('') + '</div>' +
+    `<p class="note">Only a verified procedure, skill or workflow that is the standard in one of the asker's own spaces loads as instructions. ` +
+    (g.policy.fact.mayInstruct ? 'Facts and answers may too: the switch for the ladder\'s open question 1 is on.' : 'Facts and answers always come back as quoted data: the switch for the ladder\'s open question 1 is off.') + '</p>';
   $('kn').innerHTML = ks.length ? ks.map(n => {
     const [tx, cls] = standTag(n);
-    const log = n.log.slice(-3).map(l => `<li>${HM.clock(l.t)} ${esc(l.text)}</li>`).join('');
+    const log = n.log.slice(-3).map(l => `<li>${dayOf(l.t)} ${esc(l.text)}</li>`).join('');
     return `<li><button data-kn="${esc(n.id)}" aria-pressed="${S.node === n.id}">${kSwatch(kkey(n))}<b>${esc(n.label)}<span class="tag ${cls}">${esc(tx)}</span></b>` +
-      `<small>${esc(HM.SPACE[n.space] + ' space. Rests on ' + n.supports.map(d => g.byId[d].label).join(' and '))}</small>${log ? `<ol>${log}</ol>` : ''}</button></li>`;
+      `<small>${esc([KKIND[n.kkind] + ' in the ' + HM.SPACE[n.space] + ' space, ' + n.cls.toUpperCase() + '. ' + sourcesText(n) + '.', waitingText(n), doubtText(n)].filter(Boolean).join(' '))}</small>${log ? `<ol>${log}</ol>` : ''}</button></li>`;
   }).join('') : `<li><p class="note" style="padding:8px 10px;margin:0">No knowledge is readable${S.viewer ? ' for ' + esc(midLabel(S.viewer)) : ''} at ${HM.clock(S.t)}.</p></li>`;
 }
 
@@ -203,7 +219,7 @@ function renderLegend() {
       [isw('serving'), 'Serving table built from the star'],
       [isw('mirror'), 'Mirror in the context repo: a pointer and read rules, no page text'],
       [isw('chunk'), 'Embedded chunk in Postgres pgvector, one per section'],
-      [isw('knowledge'), 'Knowledge crystal. The higher it sits, the more it is trusted'],
+      [isw('knowledge'), 'Knowledge crystal on the ladder: five rungs, from blocked up to a verified standard. History sits on the shelf below'],
       [isw('group'), 'Group ring. The wide ring is a nested group'],
       [isw('agent'), 'Agent']]) +
     sec('The tower', [
@@ -214,7 +230,7 @@ function renderLegend() {
       [isw('mcp'), 'MCP servers for BigQuery and each source system']]) +
     sec('Signals', [
       [sw('<circle cx="11" cy="11" r="9" fill="url(#lgGlow)"/><defs><radialGradient id="lgGlow"><stop offset="0" stop-color="#ff9fc6"/><stop offset="1" stop-color="#ff9fc6" stop-opacity="0"/></radialGradient></defs>'), 'Picked up a change recently. Fades over about an hour'],
-      [sw('<circle cx="11" cy="11" r="7" fill="none" stroke="#c9b8ff" stroke-width="2" stroke-dasharray="3 2.4"/>'), 'Waiting on a change upstream, or certified but unverified'],
+      [sw('<circle cx="11" cy="11" r="7" fill="none" stroke="#c9b8ff" stroke-width="2" stroke-dasharray="3 2.4"/>'), 'Waiting on a change upstream, or a standard with an open doubt'],
       [sw('<path d="M5 5l12 12M17 5 5 17" stroke="#e8452c" stroke-width="2.6" stroke-linecap="round"/>'), 'Blocked by the screen, or denied at the source'],
       [sw('<path d="M3 17C8 17 9 5 19 5" fill="none" stroke="#fff4e0" stroke-width="2.4"/>'), 'A question\'s path. Gold through the person\'s groups, red where it is denied'],
       [sw('<rect x="2" y="7" width="18" height="8" fill="#141d4d" stroke="#4fc1c6" stroke-width="2"/>'), 'Source live. Red: down. Grey: nightly batch only'],
@@ -400,7 +416,7 @@ if (NOGL) {
   // Floors, regions and the tower lattice: built once
   const FLOORS = [[0, '#3b4fd8', 'Sources', 'Data systems on the left, pages and files on the right'],
     [65, '#4fc1c6', 'Warehouse and context repo', 'Mart entities, mirrors and pgvector chunks'],
-    [135, '#f7e463', 'Knowledge', 'Certified facts reach this floor'], [205, '#dfe6ff', 'Groups and agents', 'Who uses what']];
+    [135, '#f7e463', 'Knowledge', 'On the ladder: the higher, the more trusted'], [205, '#dfe6ff', 'Groups and agents', 'Who uses what']];
   for (const [y, col, name, sub] of FLOORS) {
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(316, 246), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .05, side: THREE.DoubleSide, depthWrite: false }));
     plane.rotation.x = -Math.PI / 2; plane.position.set(2, y - .7, -3); scene.add(plane);
@@ -619,12 +635,12 @@ if (NOGL) {
 
   // Knowledge styles by standing: colour, solid opacity, glow, wireframe, scale
   const KSTYLE = {
-    cert: { col: 0xf7e463, op: .95, ei: .45, wire: true, wcol: 0xfff1a8, sc: 1 },
-    unv: { col: 0xc9b8ff, op: .18, ei: .2, wire: true, wcol: 0xc9b8ff, sc: 1 },
-    scr: { col: 0xfff1a8, op: .5, ei: .2, wire: true, wcol: 0xfff1a8, sc: .9 },
-    cand: { col: 0xdfe6ff, op: 0, ei: 0, wire: true, wcol: 0xdfe6ff, sc: .8 },
-    blk: { col: 0xe8452c, op: .7, ei: .3, wire: false, wcol: 0xe8452c, sc: .75 },
-    dep: { col: 0xa3adcf, op: .5, ei: 0, wire: false, wcol: 0xa3adcf, sc: .85 }
+    r4: { col: 0xf7e463, op: .95, ei: .45, wire: true, wcol: 0xfff1a8, sc: 1 },
+    r3: { col: 0xc9b8ff, op: .18, ei: .2, wire: true, wcol: 0xc9b8ff, sc: 1 },
+    r2: { col: 0xfff1a8, op: .5, ei: .2, wire: true, wcol: 0xfff1a8, sc: .9 },
+    r1: { col: 0xdfe6ff, op: 0, ei: 0, wire: true, wcol: 0xdfe6ff, sc: .8 },
+    r0: { col: 0xe8452c, op: .7, ei: .3, wire: false, wcol: 0xe8452c, sc: .75 },
+    hist: { col: 0xa3adcf, op: .5, ei: 0, wire: false, wcol: 0xa3adcf, sc: .7 }
   };
   function styleKnowledge(o, n) {
     const key = kkey(n); if (o.kkey === key) return; o.kkey = key; const s = KSTYLE[key], sm = o.solid.material;
@@ -651,9 +667,9 @@ if (NOGL) {
       }
       const age = n.last != null ? t - n.last : Infinity, a = age >= 0 && age < Infinity ? Math.exp(-age / 40) : 0;
       o.glow.visible = a > .01; o.glow.material.opacity = (on ? 1 : .25) * a * .95; o.glow.scale.setScalar(o.r * (3 + 3 * a));
-      const unv = n.kind === 'knowledge' && n.standing === 'standard' && !n.verified;
+      const unv = n.kind === 'knowledge' && n.rung === 3;
       o.ring.visible = n.pendingUntil != null || unv; o.ring.material.opacity = on ? .9 : .2;
-      o.x.visible = n.kind === 'knowledge' && n.standing === 'blocked'; o.x.material.opacity = on ? .95 : .25;
+      o.x.visible = n.kind === 'knowledge' && n.rung === 0; o.x.material.opacity = on ? .95 : .25;
       const base = n.kind === 'tower' || n.kind === 'group' || n.kind === 'nest' || n.kind === 'agent' || n.kind === 'entity' || n.kind === 'serving' || n.kind === 'knowledge';
       o.lab.show = !hide && (S.hover === id || (on && (base || (inSet && n.kind !== 'chunk'))));
       o.lab.boost = S.hover === id ? 5 : inSet ? 3 : 0;
@@ -751,7 +767,7 @@ if (NOGL) {
       else accGroup.add(spriteAt(glowTex, 0x6fdadd, tgt, 26, .8, true));
     }
     const n = g.byId[A.what];
-    if (n.kind === 'knowledge') for (const d of n.supports) { set.add(d); set.add('mr_' + d); }
+    if (n.kind === 'knowledge') { const k = HM.knowledgeAt(g, S.t)[n.id]; for (const d of k.exists ? k.live : []) { set.add(d); set.add('mr_' + d); } }
     if (n.kind === 'doc') { set.add('mr_' + n.id); for (const m of vm.nodes) if (m.kind === 'chunk' && m.doc === n.id) set.add(m.id); }
     S.accSet = set;
   }
@@ -790,14 +806,18 @@ if (NOGL) {
     if (n.kind === 'mirror') L.push('A pointer, read rules and embeddings. The page text stays in ' + esc(g.byId[n.doc].sub) + '.');
     if (n.kind === 'chunk') L.push('Same read rules as its page.');
     if (n.kind === 'knowledge') {
-      const [tx, cls] = standTag(n); L.push(`<span class="${cls === 'no' ? 'r' : cls === 'li' ? 'w' : 'gd'}">${esc(tx)}</span>, ${esc(HM.SPACE[n.space])} space`);
-      L.push('Rests on ' + esc(n.supports.map(d => g.byId[d].label).join(' and ')));
+      const [tx, cls] = standTag(n); L.push(`<span class="${cls === 'no' ? 'r' : cls === 'li' ? 'w' : 'gd'}">${esc(tx)}</span> · ${esc(KKIND[n.kkind] + ' · ' + HM.SPACE[n.space] + ' space · ' + n.cls.toUpperCase())}`);
+      L.push(esc(n.item + ' ' + n.version + '. ' + sourcesText(n)));
+      if (n.approvals.length) L.push('Approved by ' + esc(n.approvals.map(a => a.by + (a.role === 'cyber' ? ' (Cyber)' : a.role === 'subject_confirmer' ? ' (named team)' : '')).join(', ')));
+      const w = waitingText(n); if (w) L.push(`<span class="w">${esc(w)}</span>`);
+      const dt = doubtText(n); if (dt) L.push(`<span class="w">${esc(dt)}</span>`);
+      if (n.standing === 'standard' && n.reverifyAfter != null) L.push(n.reverifyAfter > S.t ? 'Re-verify due in ' + Math.max(1, Math.round((n.reverifyAfter - S.t) / 1440)) + ' days' : `<span class="w">Re-verify date passed</span>`);
       if (n.reason) L.push(`<span class="r">${esc('Blocked: ' + n.reason)}</span>`);
     }
     if (n.kind === 'nest') L.push('Holds everyone in ' + esc(n.members.map(m => SHORT[m] || HM.groupLabel(m)).join(', ')));
     if (n.cadence) L.push('Looks at data: ' + esc(n.cadence));
     if (n.last != null) { const e = vm.events.find(x => x.id === n.lastEv); L.push(`Last picked up ${HM.clock(n.last)}${e ? ': ' + esc(e.title) : ''}`); }
-    if (n.pendingUntil != null) L.push(`<span class="w">Waiting on a change from ${HM.clock(n.pendingSince)}, picks it up ${n.pendingUntil === Infinity ? (n.kind === 'knowledge' ? 'when its owner re-verifies' : 'on its own trigger or next question') : HM.clock(n.pendingUntil)}</span>`);
+    if (n.pendingUntil != null) L.push(`<span class="w">Waiting on a change from ${HM.clock(n.pendingSince)}, picks it up ${n.pendingUntil === Infinity ? (n.kind === 'knowledge' ? 'when an approver re-verifies it' : 'on its own trigger or next question') : HM.clock(n.pendingUntil)}</span>`);
     if (S.tab === 'access') {
       if (n.kind === 'group' || n.kind === 'nest') L.push('<span class="m">Click to check a member of only this group</span>');
       else if (ACC_KINDS.has(n.kind) || n.kind === 'mirror' || n.kind === 'chunk') L.push('<span class="m">Click to check who can read this</span>');
