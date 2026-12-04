@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Company hive mind</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a night launch site read like an instrument: calm, exact, with a little awe; the scene carries the drama, the panel stays plain.
+   IDEA: the company as a lattice launch tower beside four lit floors; every question climbs down the tower, through the lock, out to the sources.
+   PICTURE: the 3D scene itself fills the first screen: cobalt sources, a teal warehouse and context repo, gold knowledge crystals, pale group rings.
+   COLOUR: navy #0b1433 night in both themes; floors cobalt #3b4fd8, teal #4fc1c6, gold #f7e463, pale #dfe6ff; red #e8452c only for "can't get through".
+   TYPE: Red Hat Display 800 for the title and panel heads, Red Hat Text for reading; tabular numbers for every time.
+   LAYOUT: title band, scene left with its timeline, a tabbed panel right (Ask, Access, Knowledge, Changes, Groups); stacks under 960px. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f5fb,#070c22);--panel:light-dark(#ffffff,#0c1536);--ink:light-dark(#0b1433,#e8ecff);--muted:light-dark(#4b5578,#a3adcf);
+--line:light-dark(#dde2f2,#1d2a5c);--soft:light-dark(#eef1fb,#111d47);
+--deny:light-dark(#b3301b,#ff8a73);--ok:light-dark(#0b6f74,#6fdadd);--gold:light-dark(#735c00,#f7e463);--goldbg:light-dark(#fdf6c4,#24261c);
+--pink:light-dark(#9c2f5d,#ff9fc6);--lilac:light-dark(#5a45b8,#c9b8ff);--cobalt:light-dark(#3b4fd8,#8ea0ff);
+--btn:light-dark(#0b1433,#fff4e0);--btnink:light-dark(#fff4e0,#0b1433);
+--night:#0b1433;--nightink:#e8ecff;--nightmuted:#a3adcf;--nightline:#24326b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif}
+.band{background:var(--night);color:var(--nightink);padding:18px max(3vw,16px) 0}
+.band .in{display:flex;flex-wrap:wrap;gap:6px 30px;align-items:baseline;padding-bottom:16px}
+.band h1{margin:0;font-weight:800;font-size:clamp(28px,3.4vw,46px);line-height:1.02;letter-spacing:-.015em}
+.band p{margin:0;max-width:76ch;font-size:16px;color:#c9d2f5}
+.band small{font-size:13px;color:var(--nightmuted)}
+.band::after{content:"";display:block;height:5px;margin:0 calc(-1 * max(3vw,16px));background:linear-gradient(90deg,#3b4fd8 0 25%,#4fc1c6 25% 50%,#f7e463 50% 75%,#dfe6ff 75%)}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 410px;min-height:calc(100vh - 100px)}
+.stage{display:flex;flex-direction:column;background:var(--night);color:var(--nightink)}
+.tools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--nightline)}
+.tools label{font-size:13px;color:var(--nightmuted);display:flex;gap:6px;align-items:center}
+.tools select,.tools input[type=search]{background:#121d4a;border:1px solid #2c3b7a;border-radius:8px;padding:8px 10px;font-size:16px;min-height:44px;color:var(--nightink);max-width:240px}
+.seg{display:flex;border:1px solid #2c3b7a;border-radius:8px;overflow:hidden}
+.seg button{background:transparent;border:0;padding:0 12px;min-height:44px;cursor:pointer;color:#c9d2f5}
+.seg button[aria-pressed=true]{background:#2c3b7a;color:#fff}
+.chk{font-size:14px;color:#c9d2f5}.chk input{width:18px;height:18px;accent-color:#4fc1c6}
+.view{position:relative;flex:1;min-height:560px;background:radial-gradient(120% 95% at 58% 28%,#1c2b70 0%,#0b1433 52%,#050a1c 100%);overflow:hidden}
+.view canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lab{position:absolute;left:0;top:0;white-space:nowrap;font-size:12.5px;line-height:1.2;color:var(--nightink);text-shadow:0 1px 3px #0b1433,0 0 9px #0b1433;display:none}
+.lab b{font-weight:700}.lab i{font-style:normal;color:#9ba7d6;font-size:11.5px;display:block;padding-left:19px}
+.lab svg{width:14px;height:14px;vertical-align:-2px;margin-right:5px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
+.lab.k-tower b,.lab.k-group b,.lab.k-nest b{font-size:13.5px}
+.lab.k-floor{font:800 13px "Red Hat Display",sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.lab.k-floor i{padding-left:0;text-transform:none;letter-spacing:0;font:500 12px "Red Hat Text",sans-serif}
+.lab.k-system b{font-weight:800;letter-spacing:.02em}
+.lab .st{font-size:11px;font-weight:700;margin-left:6px}
+.lab .tg{font-size:10.5px;font-weight:700;margin-left:6px;padding:0 6px;border-radius:9px;background:#0b1433cc;border:1px solid currentColor}
+#veil{position:absolute;left:14px;top:12px;font-size:13px;color:#dfe6ff;background:#0b1433d9;border:1px solid var(--nightline);border-radius:8px;padding:6px 10px;max-width:min(560px,70%);pointer-events:none}
+#veil:empty{display:none}
+#clock{position:absolute;right:14px;top:10px;font:800 30px "Red Hat Display",sans-serif;color:#ff9fc6;pointer-events:none;font-variant-numeric:tabular-nums;text-align:right}
+#clock span{display:block;font:500 13px "Red Hat Text",sans-serif;color:#c9d2f5}
+#tip{position:absolute;pointer-events:none;background:#121d4a;border:1px solid #33448a;border-radius:10px;padding:10px 12px;font-size:13px;color:var(--nightink);max-width:300px;display:none;z-index:3;box-shadow:0 10px 30px #0009}
+#tip b{font-size:14px}#tip .m{color:#a3adcf}#tip .w{color:#c9b8ff}#tip .r{color:#ff8a73}#tip .gd{color:#f7e463}
+.timeline{padding:10px 14px 16px;border-top:1px solid var(--nightline);display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:8px 14px;align-items:center}
+.timeline button{background:#ff9fc6;color:#3a0f22;border:0;border-radius:8px;min-height:44px;padding:0 16px;font-weight:700;cursor:pointer}
+.timeline output{font-variant-numeric:tabular-nums;font-weight:700;min-width:52px}
+.track{position:relative;height:50px}
+.track input{position:absolute;left:0;right:0;top:12px;width:100%;margin:0;accent-color:#ff9fc6;background:transparent;z-index:2}
+.ticks{position:absolute;left:8px;right:8px;top:0;bottom:0;pointer-events:none}
+.ticks span{position:absolute;top:2px;width:2px;height:8px;border-radius:2px;background:#ff9fc6}
+.ticks span.k{width:7px;height:7px;top:2px;transform:translate(-3px) rotate(45deg);border-radius:1px;background:#f7e463}
+.ticks span.kb{background:#e8452c}
+.ticks span.a{background:#c9b8ff;width:3px;height:10px}
+.ticks span.q{top:auto;bottom:12px;width:8px;height:8px;border-radius:50%;background:#fff4e0;transform:translate(-4px)}
+.ticks em{position:absolute;bottom:14px;height:4px;background:#e8452c;border-radius:3px;opacity:.9}
+.ticks u{position:absolute;bottom:-4px;font-size:11px;color:#8d98c8;text-decoration:none;transform:translateX(-50%)}
+aside{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;max-height:calc(100vh - 100px)}
+.tabs{display:flex;gap:2px;padding:8px 10px 0;border-bottom:1px solid var(--line);overflow-x:auto;position:sticky;top:0;background:var(--panel);z-index:2;scrollbar-width:none}
+.tabs button{border:0;background:transparent;padding:0 11px;min-height:44px;cursor:pointer;font-weight:700;color:var(--muted);border-bottom:3px solid transparent;white-space:nowrap}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:currentColor}
+.tabs button:focus-visible{outline:2px solid var(--cobalt);outline-offset:-2px}
+[role=tabpanel]{padding:18px 18px 20px}
+[role=tabpanel] h2{font-size:21px;font-weight:800;margin:0 0 4px;line-height:1.15}
+.sub{font-size:14px;color:var(--muted);margin:0 0 12px}
+aside section{padding:16px 18px 18px;border-top:1px solid var(--line)}
+aside section h2{font-size:17px;font-weight:800;margin:0 0 8px}
+.qs{display:grid;gap:8px;margin:0 0 12px}
+.q{text-align:left;border:1px solid var(--line);background:transparent;border-radius:10px;padding:10px 12px;cursor:pointer;display:grid;gap:2px}
+.q[aria-pressed=true]{border-color:var(--ink);background:var(--soft)}
+.q b{font-size:15px}.q small{color:var(--muted);font-size:13px}
+.primary{background:var(--btn);color:var(--btnink);border:0;border-radius:8px;min-height:44px;padding:0 18px;font-weight:700;cursor:pointer}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.steps{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:4px;counter-reset:s}
+.steps li{counter-increment:s}
+.steps button{width:100%;text-align:left;display:grid;grid-template-columns:22px minmax(0,1fr);gap:2px 8px;border:0;border-left:3px solid var(--line);background:transparent;padding:8px 8px 8px 10px;cursor:pointer;border-radius:0 8px 8px 0}
+.steps button::before{content:counter(s);font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums;grid-row:1/3}
+.steps button span{font-weight:700;font-size:14.5px}.steps button small{grid-column:2;color:var(--muted);font-size:13px}
+.steps button[aria-current=step]{border-left-color:var(--ink);background:var(--soft)}
+.steps button.no{border-left-color:var(--deny)}.steps button.no span{color:var(--deny)}
+.tag{display:inline-block;font-size:11.5px;font-weight:700;padding:0 7px;border-radius:9px;margin-left:6px;vertical-align:1px;border:1px solid currentColor}
+.tag.no{color:var(--deny)}.tag.ok{color:var(--ok)}.tag.gd{color:var(--gold)}.tag.li{color:var(--lilac)}.tag.mu{color:var(--muted)}
+pre{background:var(--soft);border-radius:8px;padding:10px 12px;font-size:12px;line-height:1.45;overflow-x:auto;margin:8px 0 0}
+details{margin-top:12px}details summary{cursor:pointer;font-weight:700;font-size:14px;min-height:32px}
+.form{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 10px;align-items:center;margin-bottom:12px}
+.form label,.form .lbl{font-size:14px;color:var(--muted)}
+.form select{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:8px 10px;min-height:44px;font-size:16px;width:100%}
+.form .seg{border-color:var(--line)}.form .seg button{color:var(--muted);padding:0 10px}.form .seg button[aria-pressed=true]{background:var(--soft);color:var(--ink);font-weight:700}
+.verdict{font:800 19px/1.25 "Red Hat Display",sans-serif;margin:4px 0 10px}
+.verdict.ok{color:var(--ok)}.verdict.no{color:var(--deny)}
+.clauses{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.clauses li{border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px}
+.clauses li b{display:block}.clauses .path{font-weight:700}
+.clauses li.no{border-color:var(--deny)}.clauses li.no .path{color:var(--deny)}
+.note{font-size:14px;color:var(--muted);margin:10px 0 0}.note b{color:var(--ink)}
+.ladder{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:4px 10px;align-items:center;font-size:14px;margin:6px 0 14px}
+.ladder svg{display:block;margin:auto}.ladder b{font-variant-numeric:tabular-nums}
+.kn{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.kn li{border:1px solid var(--line);border-radius:10px}
+.kn button{width:100%;text-align:left;background:transparent;border:0;padding:9px 10px;cursor:pointer;display:grid;grid-template-columns:18px minmax(0,1fr);gap:2px 8px;border-radius:10px}
+.kn button[aria-pressed=true]{background:var(--soft)}
+.kn b{font-size:14.5px}.kn small{grid-column:2;color:var(--muted);font-size:13px}
+.kn ol{grid-column:2;margin:4px 0 0;padding-left:18px;font-size:13px;color:var(--muted)}
+.rules{background:var(--goldbg);border-radius:10px;padding:10px 12px;font-size:14px;margin-top:12px}
+.rules p{margin:0 0 6px}.rules p:last-child{margin:0}
+.evs{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.evs button{width:100%;text-align:left;display:grid;grid-template-columns:50px minmax(0,1fr) auto;gap:8px;align-items:center;background:transparent;border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px;cursor:pointer}
+.evs button[aria-pressed=true]{border-color:var(--pink);background:color-mix(in srgb,var(--pink) 12%,transparent)}
+.evs time{font-weight:700;font-variant-numeric:tabular-nums}.evs .go{font-size:13px;font-weight:700;color:var(--pink)}
+#impact{margin-top:14px}#impact p{margin:0 0 10px;font-size:15px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--muted);font-size:12.5px;padding:4px 6px;border-bottom:1px solid var(--line)}
+td{padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+tr.late td:last-child{font-weight:700;color:var(--lilac)}
+.mx{overflow-x:auto}.mx table{font-size:12.5px}
+.mx th{writing-mode:vertical-rl;transform:rotate(180deg);height:112px;vertical-align:bottom;padding:4px 2px;white-space:nowrap}
+.mx th.r{writing-mode:horizontal-tb;transform:none;height:auto;text-align:right;white-space:nowrap;vertical-align:middle}
+.mx td{padding:0;border:2px solid var(--panel);text-align:center}
+.mx td button{width:100%;min-width:30px;height:30px;border:0;border-radius:4px;cursor:pointer;font-variant-numeric:tabular-nums;font-size:12.5px}
+.mx td button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:-2px}
+#pair{font-size:14px;margin:12px 0 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:13px}
+.chip i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.legend{display:grid;grid-template-columns:26px minmax(0,1fr);gap:7px 10px;font-size:14px;align-items:center}
+.legend h3{grid-column:1/-1;margin:8px 0 0;font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:800}
+.sw{width:24px;height:24px;display:grid;place-items:center;background:var(--night);border-radius:6px}
+.notes{font-size:14px;color:var(--muted)}.notes p{margin:0 0 8px}.notes b{color:var(--ink)}
+@media(max-width:960px){.main{grid-template-columns:minmax(0,1fr)}.view{min-height:70vh}aside{max-height:none;border-left:0}}
+@media(max-width:600px){.timeline{grid-template-columns:auto minmax(0,1fr)}.timeline output{grid-column:2;grid-row:1;justify-self:end}.track{grid-column:1/-1}.band .in{padding-bottom:12px}.view{min-height:62vh}#clock{font-size:24px}.tools select,.tools input[type=search]{max-width:100%}#veil{max-width:62%}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="in">
+    <h1>Company hive mind</h1>
+    <p>Sources at the bottom; the warehouse and the context repo above them; certified knowledge above that; groups and agents on top. Beside it, the tower every question climbs down: Claude, the gateway, the lock, then the MCP servers that reach the sources.</p>
+    <small>Every record, group and person here is made up.</small>
+  </div>
+</header>
+<main class="main">
+  <div class="stage">
+    <div class="tools" role="toolbar" aria-label="View controls">
+      <label for="viewAs">View as <select id="viewAs"></select></label>
+      <label for="find">Find <input id="find" type="search" list="findList" placeholder="Page, entity, group" autocomplete="off"></label>
+      <datalist id="findList"></datalist>
+      <div class="seg" role="group" aria-label="Camera">
+        <button id="camOrbit" aria-pressed="true">Angle</button><button id="camTower" aria-pressed="false">Tower</button><button id="camSide" aria-pressed="false">Side</button><button id="camTop" aria-pressed="false">Top</button>
+      </div>
+      <label class="chk"><input id="showChunks" type="checkbox" checked> Chunks</label>
+      <label class="chk"><input id="showFk" type="checkbox"> Join keys</label>
+    </div>
+    <div class="view" id="view">
+      <div id="labels" aria-hidden="true"></div>
+      <div id="veil"></div>
+      <div id="clock"></div>
+      <div id="tip" role="status"></div>
+    </div>
+    <div class="timeline">
+      <button id="play" aria-label="Play the day">Play day</button>
+      <output id="now" for="time">14:55</output>
+      <div class="track">
+        <div class="ticks" id="ticks"></div>
+        <input id="time" type="range" min="420" max="1140" step="1" value="895" aria-label="Time of day">
+      </div>
+    </div>
+  </div>
+  <aside>
+    <div class="tabs" role="tablist" aria-label="Panels">
+      <button role="tab" id="tab-ask" aria-controls="p-ask" aria-selected="true">Ask</button>
+      <button role="tab" id="tab-access" aria-controls="p-access" aria-selected="false" tabindex="-1">Access</button>
+      <button role="tab" id="tab-know" aria-controls="p-know" aria-selected="false" tabindex="-1">Knowledge</button>
+      <button role="tab" id="tab-changes" aria-controls="p-changes" aria-selected="false" tabindex="-1">Changes</button>
+      <button role="tab" id="tab-groups" aria-controls="p-groups" aria-selected="false" tabindex="-1">Groups</button>
+    </div>
+    <div role="tabpanel" id="p-ask" aria-labelledby="tab-ask">
+      <h2>Follow a question</h2>
+      <p class="sub">Claude asks the Context MCP as the person, gets pointers and facts back, then reads the pages from the sources as that person.</p>
+      <div class="qs" id="qs"></div>
+      <div class="row"><button class="primary" id="runAsk">Play the question</button><span class="sub" id="askCount" style="margin:0"></span></div>
+      <ol class="steps" id="steps"></ol>
+      <details id="payloadBox"><summary>What the Context MCP sends back</summary><pre id="payload"></pre></details>
+    </div>
+    <div role="tabpanel" id="p-access" aria-labelledby="tab-access" hidden>
+      <h2>Is this person in the group?</h2>
+      <p class="sub">SpiceDB walks from the person's own groups, through nested groups, to what each rule asks for. Every rule has to hold.</p>
+      <div class="form">
+        <label for="accWho">Who</label><select id="accWho"></select>
+        <label for="accWhat">Reads</label><select id="accWhat"></select>
+        <span class="lbl">Checked</span>
+        <div class="seg" role="group" aria-label="Where the check runs"><button id="whereCtx" aria-pressed="true">In the map</button><button id="whereSrc" aria-pressed="false">At the source</button></div>
+      </div>
+      <div id="accOut" aria-live="polite"></div>
+    </div>
+    <div role="tabpanel" id="p-know" aria-labelledby="tab-know" hidden>
+      <h2>Knowledge moves up as it earns trust</h2>
+      <p class="sub">Facts proposed from the mirrored pages rise from candidate to screened to certified. Height in the scene is standing.</p>
+      <div id="ladder"></div>
+      <ul class="kn" id="kn"></ul>
+      <div class="rules">
+        <p><b>People and the extractor propose.</b> The screen can pass or block, never certify.</p>
+        <p><b>Only the space owner certifies,</b> and never a proposal of their own.</p>
+        <p><b>An edit to a page it rests on</b> makes the certificate unverified until the owner looks again.</p>
+        <p><b>Reading it takes every rule</b> of every page it rests on.</p>
+      </div>
+    </div>
+    <div role="tabpanel" id="p-changes" aria-labelledby="tab-changes" hidden>
+      <h2>Replay a change</h2>
+      <p class="sub">Each node lights when its own refresh, trigger or sync would pick the change up. Ripples follow dependencies, never join keys.</p>
+      <ul class="evs" id="evs"></ul>
+      <div id="impact"></div>
+    </div>
+    <div role="tabpanel" id="p-groups" aria-labelledby="tab-groups" hidden>
+      <h2>Shared context</h2>
+      <p class="sub">Warehouse objects each pair of groups both use. Pick a cell, or click up to three group rings in the scene, to draw their territories on the warehouse floor.</p>
+      <div class="mx" id="mx"></div>
+      <div id="pair"></div>
+    </div>
+    <section>
+      <h2>How to read it</h2>
+      <div class="legend" id="legend"></div>
+    </section>
+    <section class="notes">
+      <p><b>View as filters, it doesn't dim.</b> What that person can't read is not drawn, not scored and not counted. Knowledge shows only when every page under it does.</p>
+      <p><b>The source has the last word.</b> The map syncs read rules a little late, so Claude always reads pages through the source's own MCP, as the person.</p>
+      <p><b>No page text in the repo.</b> Mirrors hold pointers, read rules and embeddings; the words stay in Confluence, Jira, GitLab and SharePoint.</p>
+    </section>
+  </aside>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="model.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

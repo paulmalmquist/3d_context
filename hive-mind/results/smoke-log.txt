@@ -1,0 +1,27 @@
+mode: WebGL stub | veil: Drag to turn. Play a question on the right to follow it down the tower, or replay a change
+a1 | steps: 11 | denied: 1 | Riley can read 9 of 13 sources and 30 of 41 chunks.
+a2 | steps: 10 | denied: 0 | Sam can read 6 of 13 sources and 18 of 41 chunks.
+a3 | steps: 10 | denied: 0 | Jordan can read 6 of 13 sources and 17 of 41 chunks.
+access grid: 13 x 42 | can: 372 | cannot: 174
+riley audit 900 source: Riley can&#39;t read Casting supplier audit at the source at 15:00 site member Needs Supply chain Riley is in none of these ✕ The map and the source disagree ri
+riley audit 900 map   : Riley can read Casting supplier audit in the map at 15:00 site member Needs Supply chain or Quality engineering Riley → Quality engineering ✓ The map and the so
+ladder @893: Certified , the space owner signed it off 5 Certified, unverified , a page under it changed 1 Deprecated , kept for history, never served 1 Screened , passed the screen, waiting on the owner 1 Candidate , proposed, not screened yet 0 Blocked , stopped by the screen, never stored 1
+ladder @970: Certified , the space owner signed it off 6 Certified, unverified , a page under it changed 0 Deprecated , kept for history, never served 1 Screened , passed the screen, waiting on the owner 1 Candidate , proposed, not screened yet 0 Blocked , stopped by the screen, never stored 1
+ladder @1100: Certified , the space owner signed it off 6 Certified, unverified , a page under it changed 0 Deprecated , kept for history, never served 1 Screened , passed the screen, waiting on the owner 1 Candidate , proposed, not screened yet 0 Blocked , stopped by the screen, never stored 1
+ev1 | 12:05 +4 h 00 after NCR-0417 | NCR-0417 opened at 08:05. 5 of 16 dependents had it within an hour. Still on the
+ev2 | 13:12 +4 h 00 after NCR-0417 | NCR-0417 moved to MRB review at 09:12. 11 of 16 dependents had it within an hour
+ev3 | 14:30 +4 h 00 after TR-0088 | Test run TR-0088 completed at 10:30. 8 of 9 dependents had it within an hour. Ho
+ev4 | 15:20 +4 h 00 after PO-5521 | PO-5521 partly received (during the ERP outage) at 11:20. 0 of 8 dependents had 
+ev5 | 17:40 +4 h 00 after NCR-0417 | NCR-0417 dispositioned: rework at 13:40. 12 of 16 dependents had it within an ho
+ev6 | 18:20 +4 h 00 after dim_supplier | Supplier definition changed (dbt merge) at 14:20. 5 of 7 dependents had it withi
+ev9 | 18:50 +4 h 00 after Disposition guide | Disposition guide edited (porosity limits) at 14:50. 2 of 2 dependents had it wi
+ev7 | 19:00 +3 h 55 after NCR-0422 | NCR-0422 opened (casting porosity) at 15:05. 7 of 17 dependents had it within an
+ev8 | 19:00 +2 h 30 after WO-3310 | WO-3310 moved to station 4 at 16:30. 7 of 7 dependents had it within an hour. Ho
+pair: Quality engineering Supply chain Shared by all 2: Part, Supplier quality.
+view-as ok for 13 options; veil: Showing what a member of only Data platform can read. Everything else 
+play end: 19:00 Play day
+PANELS OK
+ask tab pointer hits: 12 clicks: 8
+access tab pointer hits: 12 clicks: 12 | A member of only Avionics can read QE-212 liner porosity in the map at 19:00 project browser Needs E
+POINTER OK
+ALL OK
